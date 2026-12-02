@@ -220,8 +220,9 @@ func ScanPartition(p *disk.Partition, filePath string, opts Options) error {
 			FileSize: uint64(finfo.Size),
 			ByteRuns: dfxml.ByteRuns{
 				Runs: []dfxml.ByteRun{{
+					// img_offset is relative to the start of the image.
 					Offset:    uint64(finfo.Offset),
-					ImgOffset: uint64(finfo.Offset),
+					ImgOffset: p.Offset + uint64(finfo.Offset),
 					Length:    uint64(finfo.Size),
 				}},
 			},

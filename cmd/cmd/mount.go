@@ -101,7 +101,7 @@ func fileObjectsToFileInfo(objs []dfxml.FileObject) ([]format.FileInfo, error) {
 
 		finfos[i] = format.FileInfo{
 			Name:   o.Filename,
-			Offset: runs[0].Offset,
+			Offset: runs[0].ImgOffset, // physical offset in the image
 			Size:   runs[0].Length,
 		}
 	}
