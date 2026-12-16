@@ -35,6 +35,7 @@ import (
 	"github.com/ostafen/digler/internal/fs"
 	"github.com/ostafen/digler/internal/logger"
 	"github.com/ostafen/digler/pkg/dfxml"
+	"github.com/ostafen/digler/pkg/sysinfo"
 	fmtutil "github.com/ostafen/digler/pkg/util/format"
 	ioutil "github.com/ostafen/digler/pkg/util/io"
 )
@@ -280,10 +281,49 @@ func DiscoverPartitions(path string) ([]disk.Partition, error) {
 	if err != nil {
 		return nil, err
 	}
+	size := uint64(finfo.Size())
+	if size == 0 {
+		// Raw disk/character devices report a zero size from Stat(). Resolve
+		// their capacity from the platform device list instead.
+		if devSize := deviceSize(path); devSize > 0 {
+			size = devSize
+		}
+	}
 
 	return []disk.Partition{
-		fullDiskPartition(uint64(finfo.Size())),
+		fullDiskPartition(size),
 	}, nil
+}
+
+func deviceSize(path string) uint64 {
+	devices, err := sysinfo.ListDevices()
+	if err != nil {
+		return 0
+	}
+	return deviceSizeFromDevices(devices, path)
+}
+
+func deviceSizeFromDevices(devices []sysinfo.DeviceInfo, path string) uint64 {
+	for _, dev := range devices {
+		if sameDevicePath(dev.Path, path) && dev.Size > 0 {
+			return uint64(dev.Size)
+		}
+	}
+	return 0
+}
+
+func sameDevicePath(a, b string) bool {
+	if a == b {
+		return true
+	}
+	// macOS exposes both /dev/diskN and the raw /dev/rdiskN alias.
+	if strings.HasPrefix(a, "/dev/rdisk") && "/dev/"+strings.TrimPrefix(a, "/dev/r") == b {
+		return true
+	}
+	if strings.HasPrefix(b, "/dev/rdisk") && "/dev/"+strings.TrimPrefix(b, "/dev/r") == a {
+		return true
+	}
+	return false
 }
 
 func fullDiskPartition(diskSize uint64) disk.Partition {
